@@ -15,7 +15,9 @@ using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
 var builder = WebApplication.CreateBuilder(args);
-var connectionString = builder.Configuration.GetConnectionString("Replay") ?? throw new InvalidOperationException("Configure ConnectionStrings:Replay.");
+var connectionString = builder.Configuration.GetConnectionString("Replay");
+if (string.IsNullOrWhiteSpace(connectionString)) connectionString = builder.Configuration["DATABASE_URL"];
+if (string.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException("Configure ConnectionStrings:Replay or DATABASE_URL.");
 if (Uri.TryCreate(connectionString, UriKind.Absolute, out var databaseUri) && (databaseUri.Scheme == "postgres" || databaseUri.Scheme == "postgresql")) {
     var credentials = databaseUri.UserInfo.Split(':', 2);
     var dbBuilder = new NpgsqlConnectionStringBuilder {

@@ -54,7 +54,7 @@ Do this only after the reviewed source changes have been pushed to `main`.
 2. Connect GitHub if prompted, then select `sandhoshsivanM/replay` and branch `main`.
 3. Review the Blueprint resources before applying. It must show exactly one `replay` **Web Service** with plan **Free**. It must not propose Render PostgreSQL, a private RabbitMQ service, persistent disks, or paid compute.
 4. At the environment-variable prompts, enter these values directly in the dashboard:
-   - `ConnectionStrings__Replay`: the private Neon URI copied above.
+   - `DATABASE_URL`: the private Neon URI copied above.
    - `Rabbit__Url`: the private CloudAMQP **AMQPS** URI copied above.
    - `Replay__DemoPassword`: a unique random passphrase of at least 32 random characters. Store it in a password manager; do not put it in this repository.
 5. Confirm the service still says **Free**, then create/apply the Blueprint. Do not add payment information or accept any paid plan/upgrade prompt. If Render requires billing to proceed, cancel the flow.

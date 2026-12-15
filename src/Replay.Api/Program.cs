@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -82,6 +83,14 @@ if (!disableRateLimit) builder.Services.AddRateLimiter(options => {
     });
     options.GlobalLimiter = PartitionedRateLimiter.CreateChained(perInstance, perSession);
 });
+// Render terminates TLS at its proxy and appends the client address to X-Forwarded-For.
+// Trust only the last hop so rate-limit partitions use the real client IP without accepting spoofed earlier entries.
+if (hosted) builder.Services.Configure<ForwardedHeadersOptions>(options => {
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<LabState>();
 builder.Services.AddSingleton<RabbitLab>();
@@ -91,7 +100,9 @@ builder.Services.AddOpenTelemetry().ConfigureResource(r => r.AddService("replay-
     .WithMetrics(m => m.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation().AddConsoleExporter());
 
 var app = builder.Build();
-app.UseCors(p => p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod().AllowCredentials());
+if (hosted) app.UseForwardedHeaders();
+// The hosted UI is same-origin; the cross-origin dev server is allowed only outside Production.
+else app.UseCors(p => p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod().AllowCredentials());
 if (!disableRateLimit) app.UseRateLimiter();
 app.UseAuthentication();
 app.Use(async (context, next) => {
@@ -191,7 +202,14 @@ app.MapFallbackToFile("index.html");
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<ReplayDb>();
     for (var attempt = 1; ; attempt++) {
-        try { await EnsureSchema(db); if (!await db.Records.AnyAsync()) await Seed(db); break; }
+        try {
+            await EnsureSchema(db); if (!await db.Records.AnyAsync()) await Seed(db);
+            // The optional index persists in PostgreSQL across restarts (e.g. Render free-tier spin-down), while LabState is
+            // process-local. Read the real index state so an "index off" run never silently uses a leftover index.
+            app.Services.GetRequiredService<LabState>().DatabaseIndexEnabled = await db.Database
+                .SqlQueryRaw<bool>("SELECT to_regclass('public.replay_records_reference_pattern_idx') IS NOT NULL AS \"Value\"").SingleAsync();
+            break;
+        }
         catch when (attempt < 12) { await Task.Delay(TimeSpan.FromSeconds(Math.Min(attempt * 2, 10))); }
     }
 }

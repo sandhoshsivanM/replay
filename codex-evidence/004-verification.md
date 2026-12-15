@@ -36,11 +36,12 @@
 - An earlier temporary Node smoke-test attempt timed out at `/health` because no Docker/API endpoint was available; that temporary test was replaced with the xUnit integration project.
 - GitHub Actions run `49521313367` exposed RabbitMQ's rejection of transient non-exclusive queues; the queue declarations were changed to durable.
 - GitHub Actions run `49521807544` passed API integration against Compose and the production image build, then exposed timing-safe UI assertion and live RabbitMQ event/queue observations to refine in Playwright. The UI now displays broker queue counts and the browser checks wait on result/state changes; the corrected E2E run is pending.
+- GitHub Actions run [49523254266](https://github.com/sandhoshsivanM/replay/actions/runs/49523254266) passed backend build, frontend audit/build, Compose integration against real PostgreSQL/RabbitMQ, all four Playwright Chromium flows, Compose validation, and production Docker image build on commit `19ec4fc`.
 - `git diff --check` — run before the final evidence/document updates; no output was reported.
 
 ## Limitations and human review
 
-- xUnit scenario runtime passed on Docker-enabled GitHub Actions; the corrected Playwright browser suite needs a passing CI run before browser flow is considered verified.
-- Playwright browser tests are configured but no E2E test run, visual review, independent security review, or public deployment was completed.
+- xUnit scenario runtime and all four Playwright browser flows passed on Docker-enabled GitHub Actions run `49523254266`.
+- No visual review, independent security review, or public deployment was completed.
 - The eight lifecycle files use a generic proposed mapping because official challenge stage names were not included. A human must validate them against the official rubric.
 - Actual model is GPT-6 according to session instructions; reasoning effort is unavailable. No model selection alternatives were tested.

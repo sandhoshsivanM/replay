@@ -64,10 +64,17 @@ These are single observations against the shared free-tier stack. They are not b
 
 **Reset:** `POST /api/reset` returned `seededRecords: 20000`. The lab was reset again at the end of the probe.
 
+## Regression after the independent review (commit `68cc13d`)
+
+[Run 49572510680](https://github.com/sandhoshsivanM/replay/actions/runs/49572510680) passed every job: hosted xUnit 1/1, hosted Playwright 4/4, and the Compose integration job. Details are in [evidence 009](../../codex-evidence/009-independent-review.md).
+
+- **Cold start:** after 17 idle minutes, the first `/health` took **23.5 s** (HTTP 200); the next took 0.14 s. The regression suite then passed on the newly woken process.
+- **Restart:** after a restart through the Render API, the database and broker reconnected (`connected: true`), and the index state came back correctly (`databaseIndexEnabled: true`, fix R1). Restarts sign everyone out, because the cookie keys are kept in memory only.
+- **CORS:** a preflight from `http://localhost:5173` gets no CORS headers in Production (fix R2).
+
 ## Not verified
 
-- **Cold-start recovery after Render's idle spin-down.** The service was warm during every check. The first `/health` before the CI run took 2.3 s. Measure a real cold start after at least 15 minutes idle.
 - **Neon scale-to-zero cold start.** Not measured.
-- **Automatic broker reconnection on the hosted broker.** The client sets `AutomaticRecoveryEnabled` and `TopologyRecoveryEnabled`, and the Compose CI covers recovery, but no hosted broker restart was forced.
+- **A forced broker-side connection drop** while the app is running. Reconnecting after an app restart *was* verified. The client sets `AutomaticRecoveryEnabled` and `TopologyRecoveryEnabled`.
 - **Browser checks outside the Playwright suite:** browser console errors, mobile layout, JSON export file contents, screenshots. No browser tooling was available on this machine without a large download.
 - **LavinMQ compatibility** is shown for the operations above (durable queues, dead-letter arguments, nack/requeue, `BasicGet` replay, publisher persistence) but not for every AMQP feature.

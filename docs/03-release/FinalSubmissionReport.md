@@ -6,8 +6,8 @@
 | --- | --- |
 | Repository | https://github.com/sandhoshsivanM/replay |
 | Live app | https://replay-sdxa.onrender.com (restricted access code) |
-| Verified commit | `b201151` |
-| Hosted verification | [GitHub Actions run 49564503647](https://github.com/sandhoshsivanM/replay/actions/runs/49564503647): all jobs green |
+| Verified commit | `68cc13d` (after the independent review; first verified at `b201151`) |
+| Hosted verification | [Run 49564503647](https://github.com/sandhoshsivanM/replay/actions/runs/49564503647) (`b201151`) and regression [run 49572510680](https://github.com/sandhoshsivanM/replay/actions/runs/49572510680) (`68cc13d`): all jobs green |
 | Evidence pack | [`codex-evidence/`](../../codex-evidence/README.md) |
 | Demo video | Not recorded yet |
 | Monthly hosting cost | ₹0 expected on the free plans. Render shows plan `free`; the Neon and CloudAMQP plan labels still need checking in the browser |
@@ -79,12 +79,26 @@ Every scenario uses the same workload for baseline and mitigation and adds to a 
 | Scenario 3 (hosted) | Matching counts in both modes (100); timings 5–56 ms, no consistent difference |
 | Scenario 4 (hosted) | Off: 50 of 50 accepted, about 564 ms. On: 4 accepted and 46 rejected, about 40 ms |
 | Unauthorized access, sign-out | 401 without a session; 401 after sign-out |
-| Security findings | 1 High (credentials exposed in chat, not yet rotated), 1 Medium (accepted), 4 Low (accepted), 1 Info. See [FinalSecurityReview.md](FinalSecurityReview.md) |
+| Security findings | 1 High (exposed credentials, owner to rotate), 1 Medium (accepted), 5 Low (2 fixed in `68cc13d`, 3 accepted), 1 Info. See [FinalSecurityReview.md](FinalSecurityReview.md) |
+
+## Independent review (2026-12-15, Claude Code, recorded in [009](../../codex-evidence/009-independent-review.md))
+
+- Fixed 4 Low findings and 1 nit in `68cc13d`:
+  - the index state is accurate after a restart;
+  - localhost CORS is off in Production;
+  - rate limits use the real client IP behind Render;
+  - accessibility fixes (`aria-pressed` on toggles, labelled inputs, a live event log);
+  - the footer version.
+- Accepted 1 new Low: restarts sign users out.
+- **Cold start measured:** 23.5 s for the first request after 17 idle minutes, then 0.14 s.
+- **Restart recovery verified:** the database and broker reconnect, and the index state is correct.
+- Screenshots, browser console checks and a visual mobile or accessibility check were **not** done; no browser tooling was available without a large download.
 
 ## Blockers
 
 1. **High:** the CloudAMQP password and a Render API key were exposed in chat and still work. The owner must rotate both.
 2. The Neon and CloudAMQP free-plan labels are not yet confirmed in their consoles.
 3. The eight lifecycle labels are not confirmed against the official workshop material.
-4. The demo video is not recorded.
+4. The demo video is not recorded, and no screenshots exist.
 5. The form fields haven't been reviewed and the form isn't submitted; this needs a signed-in browser and owner approval.
+6. No independent Codex review has been done (Codex quota used up); 009 was done with Claude Code.

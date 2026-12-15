@@ -25,6 +25,7 @@ The following is a proposed, generic software lifecycle mapping. The official ch
 - [06 — Free cloud deployment preparation](006-free-cloud-deployment.md)
 - [007 — Hosted deployment and verification](007-hosted-verification.md) (done with Claude Code, not Codex; see disclosure)
 - [008 — Final review and submission materials](008-final-submission.md) (done with Claude Code, not Codex; see disclosure)
+- [009 — Independent review of v1.0.0](009-independent-review.md) (done with Claude Code, not Codex; see disclosure)
 
 ## Model and effort discipline
 

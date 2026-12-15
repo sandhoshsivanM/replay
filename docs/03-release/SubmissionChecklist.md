@@ -20,10 +20,12 @@ The official requirements were read from https://www.geeksforgeeks.org/build-wit
 - [ ] **Change the exposed credentials.** Reset the CloudAMQP password, update `Rabbit__Url` in Render, and revoke the Render API key used on 2026-12-15.
 - [ ] Confirm in the browser that Neon shows the **Free** plan and CloudAMQP shows a free plan, with no payment method on any provider.
 - [ ] **Confirm the eight lifecycle stage labels.** The official page names only "Understand" and "Automate". Get the six middle labels from the workshop material and fix the evidence mapping.
-- [ ] Check that every Codex Evidence Pack entry credits only work actually done in Codex. Records 007 and 008 describe work done with a different AI tool, and say so.
+- [ ] Check that every Codex Evidence Pack entry credits only work actually done in Codex. Records 007, 008 and 009 describe work done with a different AI tool, and say so.
 - [ ] Record the 3-minute demo video ([DemoScript.md](DemoScript.md)) and add its URL. **Not recorded yet.**
 - [ ] Open the submission Google Form while signed in. It could not be read automatically (HTTP 401). Fill it in from [FinalSubmissionReport.md](FinalSubmissionReport.md).
-- [ ] Check cold-start behavior once after the service has been idle for 15+ minutes.
+- [x] Cold start measured: 23.5 s for the first request after 17 idle minutes ([HostedVerification.md](HostedVerification.md))
+- [ ] Capture genuine screenshots (none exist yet), and check the browser console and mobile layout by hand.
+- [ ] Optional: run an independent Codex review when the quota resets ([009](../../codex-evidence/009-independent-review.md) was done with Claude Code).
 - [ ] After judging, rotate `Replay__DemoPassword`.
 
 ## Claims to keep qualified

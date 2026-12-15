@@ -63,10 +63,16 @@ jobs:
           node-version: 22
       - name: Create an ephemeral demo password for this CI run
         run: |
+          demo_password="$(openssl rand -hex 32)"
+          db_password="$(openssl rand -hex 32)"
+          rabbit_password="$(openssl rand -hex 32)"
+          echo "::add-mask::$demo_password"
+          echo "::add-mask::$db_password"
+          echo "::add-mask::$rabbit_password"
           {
-            echo "REPLAY_DEMO_PASSWORD=$(openssl rand -hex 32)"
-            echo "REPLAY_LOCAL_DB_PASSWORD=$(openssl rand -hex 32)"
-            echo "REPLAY_LOCAL_RABBIT_PASSWORD=$(openssl rand -hex 32)"
+            echo "REPLAY_DEMO_PASSWORD=$demo_password"
+            echo "REPLAY_LOCAL_DB_PASSWORD=$db_password"
+            echo "REPLAY_LOCAL_RABBIT_PASSWORD=$rabbit_password"
           } >> "$GITHUB_ENV"
       - name: Start local dependencies and application
         run: docker compose up --build --detach

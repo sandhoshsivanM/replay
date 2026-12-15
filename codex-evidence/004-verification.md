@@ -11,6 +11,8 @@
 - Test each failure/mitigation behavior with synthetic fixtures and avoid timing-speed thresholds.
 - Complete the RabbitMQ learning loop with bounded dead-letter replay (maximum 20 at once) after switching the consumer to healthy mode.
 - Keep comparison samples in browser session storage and export JSON so observations and parameters can be retained without claiming a repeatable benchmark or server-side persistence.
+- Declare RabbitMQ queues durable to run with the configured broker default policy; expose ready and dead-letter queue counts in the Rabbit scenario.
+- Allow credentials for SignalR only from the explicitly configured local web origin so the browser can negotiate its live event stream.
 - Keep Render undeployed; its last plan was blocked by payment info, and public multi-user exposure is not safe while controls mutate shared state without authentication.
 
 ## Artifacts
@@ -32,11 +34,13 @@
 - `dotnet test Replay.sln --configuration Release --no-restore --list-tests` — passed; xUnit integration test compiled and was discovered. The runtime test was not run against services because Docker is unavailable locally.
 - `npm run test:e2e -- --list` — passed and discovered four Chromium scenarios. Browser tests were not executed locally because the app stack and browser dependencies are unavailable.
 - An earlier temporary Node smoke-test attempt timed out at `/health` because no Docker/API endpoint was available; that temporary test was replaced with the xUnit integration project.
+- GitHub Actions run `49521313367` exposed RabbitMQ's rejection of transient non-exclusive queues; the queue declarations were changed to durable.
+- GitHub Actions run `49521807544` passed API integration against Compose and the production image build, then exposed timing-safe UI assertion and live RabbitMQ event/queue observations to refine in Playwright. The UI now displays broker queue counts and the browser checks wait on result/state changes; the corrected E2E run is pending.
 - `git diff --check` — run before the final evidence/document updates; no output was reported.
 
 ## Limitations and human review
 
-- A Docker-enabled CI run must pass before scenario runtime is considered verified.
+- xUnit scenario runtime passed on Docker-enabled GitHub Actions; the corrected Playwright browser suite needs a passing CI run before browser flow is considered verified.
 - Playwright browser tests are configured but no E2E test run, visual review, independent security review, or public deployment was completed.
 - The eight lifecycle files use a generic proposed mapping because official challenge stage names were not included. A human must validate them against the official rubric.
 - Actual model is GPT-6 according to session instructions; reasoning effort is unavailable. No model selection alternatives were tested.

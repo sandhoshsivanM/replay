@@ -48,7 +48,7 @@ builder.Services.AddOpenTelemetry().ConfigureResource(r => r.AddService("replay-
     .WithMetrics(m => m.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation().AddConsoleExporter());
 
 var app = builder.Build();
-app.UseCors(p => p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod());
+app.UseCors(p => p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod().AllowCredentials());
 if (!disableRateLimit) app.UseRateLimiter();
 app.UseDefaultFiles();
 app.UseStaticFiles();

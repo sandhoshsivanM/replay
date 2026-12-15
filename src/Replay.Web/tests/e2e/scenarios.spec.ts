@@ -30,7 +30,8 @@ test('consumer failure dead-letters a retry and recovery replays it', async ({ p
   await expect.poll(async () => (await page.request.get(`${api}/api/rabbit/status`)).json().then(status => status.connected)).toBeTruthy();
   const run = page.getByRole('button', { name: /Run experiment/ });
   await run.click();
-  await expect(page.locator('.trace')).toContainText('Broker dead-lettered a failed retry', { timeout: 10_000 });
+  await expect.poll(async () => (await page.request.get(`${api}/api/rabbit/status`)).json()).toMatchObject({ deadLettersReady: 1, messagesRedelivered: 1 });
+  await expect(page.locator('.metric').filter({ hasText: 'DEAD LETTERS READY' })).toContainText('1', { timeout: 10_000 });
 
   await page.getByRole('button', { name: 'Toggle consumer' }).click();
   await run.click();
@@ -42,16 +43,19 @@ test('database index mode returns the same matches and records both timings', as
   await page.locator('.nav-item').filter({ hasText: 'Query bottleneck' }).click();
   const run = page.getByRole('button', { name: /Run experiment/ });
   await run.click();
-  const baseline = await page.locator('.result').first().innerText();
   await expect(page.locator('.result').first()).toContainText('Index Enabled');
+  await expect(page.locator('.result').first()).toContainText('false');
+  const baseline = await page.locator('.result').first().innerText();
 
   await page.getByRole('button', { name: 'Toggle database index' }).click();
   await run.click();
-  const mitigated = await page.locator('.result').first().innerText();
+  await expect(page.locator('.result').first()).toContainText('Index Enabled');
   await expect(page.locator('.result').first()).toContainText('true');
+  const mitigated = await page.locator('.result').first().innerText();
   expect(mitigated).toMatch(/Elapsed duration/i);
   expect(mitigated).toMatch(/Matches/);
   expect(baseline).toMatch(/Elapsed duration/i);
+  expect(mitigated.match(/Matches\s+(\d+)/)?.[1]).toBe(baseline.match(/Matches\s+(\d+)/)?.[1]);
   await expect(page.locator('.comparison')).toContainText('runs');
 });
 
@@ -64,6 +68,7 @@ test('backpressure rejects excess work while baseline queues it', async ({ page 
 
   await page.getByRole('button', { name: 'Toggle backpressure' }).click();
   await run.click();
+  await expect(page.locator('.result').first()).toContainText('Rejected');
   const mitigated = await page.locator('.result').first().innerText();
   expect(mitigated).toMatch(/Rejected\s+\d+/);
   await expect(page.locator('.comparison')).toContainText('elapsed-time change');

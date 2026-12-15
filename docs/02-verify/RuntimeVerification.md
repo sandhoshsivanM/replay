@@ -39,4 +39,4 @@ The workflow also installs Chromium and runs `npm run test:e2e` from `src/Replay
 
 ## Current environment result
 
-The .NET API and xUnit test project compiled with .NET 10 and zero warnings/errors, and the React production build plus Playwright test discovery passed. This workstation has no Docker CLI/Engine, so the earlier Compose-backed check could not reach the API. Neither the xUnit runtime integration nor Playwright browser tests could be executed locally. A passing GitHub Actions run after these changes is still required before describing runtime coverage as verified.
+The .NET API and xUnit test project compiled with .NET 10 and zero warnings/errors, and the React production build plus Playwright test discovery passed. This workstation has no Docker CLI/Engine, so the earlier local Compose-backed check could not reach the API. The xUnit runtime scenarios passed in GitHub Actions run `49521807544`. In that run, Chromium executed all four UI tests but found three browser-flow issues; those fixes are being rerun. Do not describe browser flows as verified until the corrected CI run passes.

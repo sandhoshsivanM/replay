@@ -10,9 +10,9 @@ The following is a proposed, generic software lifecycle mapping. The official ch
 | Define | [02-define](lifecycle/02-define.md) | MVP captured; rubric mapping open |
 | Design | [03-design](lifecycle/03-design.md) | Architecture decisions recorded |
 | Build | [04-build](lifecycle/04-build.md) | Implemented in current source tree |
-| Verify | [05-verify](lifecycle/05-verify.md) | Builds pass; Compose-backed test needs Docker CI result |
+| Verify | [05-verify](lifecycle/05-verify.md) | xUnit scenarios passed in CI; corrected Playwright rerun pending |
 | Review | [06-review](lifecycle/06-review.md) | Static review; independent security review open |
-| Release | [07-release](lifecycle/07-release.md) | GitHub exists; these changes not yet pushed; Render blocked |
+| Release | [07-release](lifecycle/07-release.md) | GitHub contains the implementation; current browser-test fixes pending push; Render blocked |
 | Reflect | [08-reflect](lifecycle/08-reflect.md) | Remaining submission gaps recorded |
 
 ## Other records

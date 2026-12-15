@@ -77,6 +77,8 @@ The [`render.yaml`](render.yaml) is a deployment draft, not evidence of a live s
 
 The initial planning artifacts are in [`docs/01-understand`](docs/01-understand/). Scenario outcomes, target user fit, and learning efficacy require human review and user validation. See [`AGENTS.md`](AGENTS.md) for project constraints.
 
+For the submission handoff, see [`docs/03-release/RunnableRelease.md`](docs/03-release/RunnableRelease.md), the [demo script](docs/03-release/DemoScript.md), and the [submission checklist](docs/03-release/SubmissionChecklist.md).
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

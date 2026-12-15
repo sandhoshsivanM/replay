@@ -9,6 +9,7 @@
 - A serial xUnit Compose-backed integration test covers idempotency, indexed query mode, backpressure, and RabbitMQ dead-letter replay; it is wired into GitHub Actions.
 - Playwright browser tests cover the four learner flows in Chromium and all passed in GitHub Actions run `49523254266`.
 - The UI now retains comparison samples in browser session storage and can export the current scenario samples as JSON.
+- Local release and demo handoff are documented in [`docs/03-release`](../03-release/RunnableRelease.md).
 
 ## Still unverified or blocked
 

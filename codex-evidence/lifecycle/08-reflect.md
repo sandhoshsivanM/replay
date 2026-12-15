@@ -5,5 +5,5 @@
 - **Reasoning effort:** Not exposed in session metadata; no comparative model-selection exercise was performed.
 - **Status:** Evidence and review gaps are explicit; the project is not yet verified as a complete hackathon submission.
 - **Artifacts:** `codex-evidence/lifecycle/`, `docs/02-verify/`, `README.md`.
-- **Open items:** Official lifecycle/judging criteria, Docker-backed test result, Playwright browser walkthrough if required, security approval for any public host, and proof of current release commit.
-- **Human review:** Align these eight proposed records with the official rubric and approve the final demo narrative.
+- **Open items:** Official lifecycle/judging criteria, manual Docker walkthrough/video recording, security approval for any public host, and confirmation that the local release meets submission rules.
+- **Human review:** Align these eight proposed records with the official rubric, perform the demo from `docs/03-release/DemoScript.md`, and review the final recording.

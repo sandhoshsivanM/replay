@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: replay
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    branch: main
+    autoDeployTrigger: checksPass
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_URLS
+        value: http://+:10000
+      - key: ConnectionStrings__Replay
+        fromDatabase:
+          name: replay-db
+          property: connectionString
+      - key: Rabbit__Host
+        fromService:
+          name: replay-rabbit
+          type: pserv
+          property: host
+      - key: Rabbit__Port
+        value: "5672"
+      - key: Rabbit__User
+        fromService:
+          name: replay-rabbit
+          type: pserv
+          envVarKey: RABBITMQ_DEFAULT_USER
+      - key: Rabbit__Password
+        fromService:
+          name: replay-rabbit
+          type: pserv
+          envVarKey: RABBITMQ_DEFAULT_PASS
+
+  - type: pserv
+    name: replay-rabbit
+    runtime: image
+    image:
+      url: docker.io/library/rabbitmq:4-management-alpine
+    region: singapore
+    plan: 0.5c-512mb
+    disk:
+      name: rabbit-data
+      mountPath: /var/lib/rabbitmq
+      sizeGB: 1
+    envVars:
+      - key: RABBITMQ_DEFAULT_USER
+        value: replay
+      - key: RABBITMQ_DEFAULT_PASS
+        generateValue: true
+
+databases:
+  - name: replay-db
+    databaseName: replay
+    user: replay
+    plan: 0.1c-256mb
+    region: singapore
+    postgresMajorVersion: "17"
+    ipAllowList: []

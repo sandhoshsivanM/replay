@@ -3,7 +3,7 @@ import { HubConnectionBuilder } from '@microsoft/signalr';
 
 type ScenarioId = 'idempotency' | 'rabbit' | 'database' | 'backpressure';
 type Result = Record<string, string | number | boolean>;
-const api = import.meta.env.VITE_API_URL ?? 'http://localhost:5080';
+const api = import.meta.env.VITE_API_URL ?? '';
 const scenarios: { id: ScenarioId; number: string; title: string; description: string; tag: string }[] = [
   { id: 'idempotency', number: '01', title: 'Duplicate charges', description: 'A retried request can apply the same financial effect twice.', tag: 'DATA INTEGRITY' },
   { id: 'rabbit', number: '02', title: 'Consumer failure', description: 'A failing worker rejects delivery and the broker redelivers.', tag: 'MESSAGING' },

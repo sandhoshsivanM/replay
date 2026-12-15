@@ -40,6 +40,16 @@ The web app is a Vite React/TypeScript project under `src/Replay.Web`. The ASP.N
 
 The API emits OpenTelemetry traces and metrics to its console. SignalR publishes RabbitMQ worker events to connected clients. The development credentials in Compose are intentionally local-only and must never be reused outside this sandbox.
 
+## CI/CD and Render deployment
+
+`.github/workflows/build.yml` runs on pull requests and pushes to `main`. It restores and builds .NET, installs the frontend from its lockfile and runs the npm security audit, validates Compose syntax, and builds the production image. The repository's [`render.yaml`](render.yaml) defines the Render Blueprint. After the Blueprint is connected to this GitHub repository, Render deploys the `main` branch only after GitHub checks pass.
+
+The Render web service serves the React build and API from the same origin. Render also provisions private RabbitMQ with a persistent disk and a managed PostgreSQL database. The RabbitMQ management port is not exposed publicly. Render generates the broker password and passes it privately to the API.
+
+**Estimated Render infrastructure cost (researched 2026-12-15): about US$20.25/month** before taxes or usage beyond included allowances: $7 for the always-on web service, $7 for RabbitMQ private compute, $6 for PostgreSQL, and about $0.25 for a 1 GB RabbitMQ disk. Pricing can change; see [Render pricing](https://render.com/pricing). Render's free web service sleeps when idle and its free Postgres database expires after 30 days, so the Blueprint uses paid plans for a persistent demo.
+
+To provision it, connect the GitHub repository to Render and create a Blueprint from `render.yaml`. Review the planned resources and bill before approving the first sync. After deployment, open the Render web service URL; `/health` is the service health check. The public demo uses synthetic, shared state and is rate limited to 20 requests per minute per client IP. Do not enter personal or confidential data. This setup is for a demonstration, not production financial processing or a hardened multi-tenant service.
+
 ## Safety and limitations
 
 - All example data is synthetic. Never connect this lab to a production broker or database.

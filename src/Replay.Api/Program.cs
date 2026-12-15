@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -9,8 +11,33 @@ using RabbitMQ.Client.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Replay") ?? "Host=localhost;Port=5432;Database=replay;Username=replay;Password=replay_dev_only";
+if (Uri.TryCreate(connectionString, UriKind.Absolute, out var databaseUri) && (databaseUri.Scheme == "postgres" || databaseUri.Scheme == "postgresql")) {
+    var credentials = databaseUri.UserInfo.Split(':', 2);
+    var dbBuilder = new NpgsqlConnectionStringBuilder {
+        Host = databaseUri.Host,
+        Port = databaseUri.Port > 0 ? databaseUri.Port : 5432,
+        Database = databaseUri.AbsolutePath.Trim('/'),
+        Username = Uri.UnescapeDataString(credentials[0]),
+        Password = credentials.Length > 1 ? Uri.UnescapeDataString(credentials[1]) : ""
+    };
+    foreach (var parameter in databaseUri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)) {
+        var pair = parameter.Split('=', 2);
+        if (pair.Length == 2 && pair[0].Equals("sslmode", StringComparison.OrdinalIgnoreCase)) dbBuilder.SslMode = Enum.Parse<SslMode>(Uri.UnescapeDataString(pair[1]), true);
+    }
+    connectionString = dbBuilder.ConnectionString;
+}
 builder.Services.AddDbContext<ReplayDb>(o => o.UseNpgsql(connectionString));
 builder.Services.AddCors();
+builder.Services.AddRateLimiter(options => {
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions {
+            PermitLimit = 20,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+});
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<LabState>();
 builder.Services.AddSingleton<RabbitLab>();
@@ -21,6 +48,9 @@ builder.Services.AddOpenTelemetry().ConfigureResource(r => r.AddService("replay-
 
 var app = builder.Build();
 app.UseCors(p => p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod());
+app.UseRateLimiter();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapHub<LabHub>("/events");
 app.MapGet("/api/status", (LabState state) => new { state.IdempotencyFixed, state.ConsumerFailing, state.BackpressureEnabled, state.DatabaseIndexEnabled, state.MessagesPublished, state.MessagesProcessed, state.MessagesRedelivered });
@@ -91,6 +121,7 @@ app.MapPost("/api/backpressure/run", async (LoadRequest request, LabState state)
     return Results.Ok(new { requested = count, accepted, rejected, concurrency, elapsedMs = sw.Elapsed.TotalMilliseconds, backpressureEnabled = state.BackpressureEnabled });
 });
 app.MapPost("/api/backpressure/mode", (ModeRequest request, LabState state) => { state.BackpressureEnabled = request.Enabled; return Results.Ok(new { state.BackpressureEnabled }); });
+app.MapFallbackToFile("index.html");
 
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<ReplayDb>();
@@ -131,7 +162,7 @@ public sealed class RabbitLab : BackgroundService {
     public Task PublishAsync(string message) { lock (_channelLock) { if (_channel is null) throw new InvalidOperationException("RabbitMQ is not connected yet."); var body = System.Text.Encoding.UTF8.GetBytes(message); _channel.BasicPublish("", "replay.events", null, body); Interlocked.Increment(ref _state.MessagesPublished); } return Task.CompletedTask; }
     protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
         while (!stoppingToken.IsCancellationRequested && _channel is null) {
-            try { var factory = new ConnectionFactory { HostName = _configuration["Rabbit:Host"] ?? "localhost", UserName = _configuration["Rabbit:User"] ?? "replay", Password = _configuration["Rabbit:Password"] ?? "replay_dev_only" }; _connection = factory.CreateConnection(); _channel = _connection.CreateModel(); EnsureQueue(); _channel.BasicQos(0, 1, false); var consumer = new EventingBasicConsumer(_channel); consumer.Received += async (_, ea) => { if (_state.ConsumerFailing && !ea.Redelivered) { lock (_channelLock) _channel.BasicNack(ea.DeliveryTag, false, true); return; } if (_state.ConsumerFailing) { Interlocked.Increment(ref _state.MessagesRedelivered); lock (_channelLock) _channel.BasicNack(ea.DeliveryTag, false, false); await _hub.Clients.All.SendAsync("scenario", new { type = "rabbit-redelivery", _state.MessagesRedelivered }); return; } Interlocked.Increment(ref _state.MessagesProcessed); lock (_channelLock) _channel.BasicAck(ea.DeliveryTag, false); await _hub.Clients.All.SendAsync("scenario", new { type = "rabbit-processed", _state.MessagesProcessed }); }; _channel.BasicConsume("replay.events", false, consumer); }
+            try { var factory = new ConnectionFactory { HostName = _configuration["Rabbit:Host"] ?? "localhost", Port = int.TryParse(_configuration["Rabbit:Port"], out var rabbitPort) ? rabbitPort : 5672, UserName = _configuration["Rabbit:User"] ?? "replay", Password = _configuration["Rabbit:Password"] ?? "replay_dev_only" }; _connection = factory.CreateConnection(); _channel = _connection.CreateModel(); EnsureQueue(); _channel.BasicQos(0, 1, false); var consumer = new EventingBasicConsumer(_channel); consumer.Received += async (_, ea) => { if (_state.ConsumerFailing && !ea.Redelivered) { lock (_channelLock) _channel.BasicNack(ea.DeliveryTag, false, true); return; } if (_state.ConsumerFailing) { Interlocked.Increment(ref _state.MessagesRedelivered); lock (_channelLock) _channel.BasicNack(ea.DeliveryTag, false, false); await _hub.Clients.All.SendAsync("scenario", new { type = "rabbit-redelivery", _state.MessagesRedelivered }); return; } Interlocked.Increment(ref _state.MessagesProcessed); lock (_channelLock) _channel.BasicAck(ea.DeliveryTag, false); await _hub.Clients.All.SendAsync("scenario", new { type = "rabbit-processed", _state.MessagesProcessed }); }; _channel.BasicConsume("replay.events", false, consumer); }
             catch { await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken); }
         }
     }

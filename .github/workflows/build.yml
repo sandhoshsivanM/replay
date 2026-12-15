@@ -1,7 +1,9 @@
-name: Build
+name: CI
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +16,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet restore Replay.sln
-      - run: dotnet build Replay.sln --no-restore --configuration Release
+      - run: dotnet build Replay.sln --no-restore --configuration Release -warnaserror
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -28,4 +30,12 @@ jobs:
           cache: npm
           cache-dependency-path: src/Replay.Web/package-lock.json
       - run: npm ci
+      - run: npm audit --audit-level=moderate
       - run: npm run build
+  container:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker build --tag replay-ci:${{ github.sha }} .

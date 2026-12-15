@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -114,7 +116,7 @@ app.MapDelete("/api/session", async (HttpContext context) => { await context.Sig
 app.MapHub<LabHub>("/events");
 app.MapGet("/api/status", (LabState state) => new { state.IdempotencyFixed, state.ConsumerFailing, state.BackpressureEnabled, state.DatabaseIndexEnabled, state.MessagesPublished, state.MessagesProcessed, state.MessagesRedelivered });
 app.MapPost("/api/reset", async (ReplayDb db, LabState state, RabbitLab rabbit) => {
-    await db.Database.EnsureCreatedAsync();
+    await EnsureSchema(db);
     await db.Ledger.ExecuteDeleteAsync();
     await db.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS replay_records_reference_pattern_idx");
     state.IdempotencyFixed = false; state.ConsumerFailing = false; state.BackpressureEnabled = false; state.DatabaseIndexEnabled = false;
@@ -189,11 +191,19 @@ app.MapFallbackToFile("index.html");
 await using (var scope = app.Services.CreateAsyncScope()) {
     var db = scope.ServiceProvider.GetRequiredService<ReplayDb>();
     for (var attempt = 1; ; attempt++) {
-        try { await db.Database.EnsureCreatedAsync(); if (!await db.Records.AnyAsync()) await Seed(db); break; }
+        try { await EnsureSchema(db); if (!await db.Records.AnyAsync()) await Seed(db); break; }
         catch when (attempt < 12) { await Task.Delay(TimeSpan.FromSeconds(Math.Min(attempt * 2, 10))); }
     }
 }
 app.Run();
+
+// EnsureCreated skips table creation when the database already holds any table
+// (for example a shared Neon database with a neon_auth schema), so create REPLAY's tables explicitly.
+static async Task EnsureSchema(ReplayDb db) {
+    if (await db.Database.EnsureCreatedAsync()) return;
+    var exists = await db.Database.SqlQueryRaw<bool>("SELECT to_regclass('public.\"Records\"') IS NOT NULL AS \"Value\"").SingleAsync();
+    if (!exists) await db.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+}
 
 static async Task Seed(ReplayDb db) {
     db.Records.AddRange(Enumerable.Range(1, 20000).Select(i => new LabRecord { Reference = $"order-{i:D6}", Payload = $"synthetic catalog record {i}" }));

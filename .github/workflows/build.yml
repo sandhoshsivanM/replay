@@ -51,7 +51,7 @@ jobs:
       - run: docker build --tag replay-ci:${{ github.sha }} .
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v6
@@ -61,6 +61,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: src/Replay.Web/package-lock.json
       - name: Create an ephemeral demo password for this CI run
         run: |
           demo_password="$(openssl rand -hex 32)"
@@ -84,7 +86,7 @@ jobs:
         run: npm ci
         working-directory: src/Replay.Web
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --only-shell chromium || npx playwright install --with-deps --only-shell chromium
         working-directory: src/Replay.Web
       - name: Walk through all scenarios in Chromium
         run: npm run test:e2e
@@ -101,7 +103,7 @@ jobs:
   hosted-smoke:
     if: github.event_name == 'workflow_dispatch' && inputs.hosted_smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v6
@@ -110,6 +112,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: src/Replay.Web/package-lock.json
       - name: Require hosted demo configuration
         run: |
           test -n "$REPLAY_BASE_URL" || { echo 'Set repository variable REPLAY_BASE_URL.'; exit 1; }
@@ -126,7 +130,7 @@ jobs:
         run: npm ci
         working-directory: src/Replay.Web
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --only-shell chromium || npx playwright install --with-deps --only-shell chromium
         working-directory: src/Replay.Web
       - name: Verify all four hosted browser flows
         run: npm run test:e2e

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Net;
 using Xunit;
 
 namespace Replay.Api.Tests;
@@ -11,8 +12,15 @@ public sealed class ScenarioIntegrationTests
     [Fact]
     public async Task All_four_scenarios_execute_against_compose_services()
     {
-        using var client = new HttpClient { BaseAddress = BaseAddress, Timeout = TimeSpan.FromSeconds(10) };
+        using var handler = new HttpClientHandler { CookieContainer = new CookieContainer() };
+        using var client = new HttpClient(handler) { BaseAddress = BaseAddress, Timeout = TimeSpan.FromSeconds(10) };
         await WaitFor(async () => await Get<Health>(client, "/health"), x => x.Status == "ok", "API health", TimeSpan.FromSeconds(60));
+        var password = Environment.GetEnvironmentVariable("REPLAY_DEMO_PASSWORD") ?? throw new InvalidOperationException("Set REPLAY_DEMO_PASSWORD for integration tests.");
+        using (var unauthenticated = new HttpClient { BaseAddress = BaseAddress }) {
+            using var denied = await unauthenticated.PostAsJsonAsync("/api/reset", new { });
+            Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        }
+        await Post<JsonElement>(client, "/api/session", new { password });
         await Post<JsonElement>(client, "/api/reset", new { });
         await WaitFor(() => Get<RabbitStatus>(client, "/api/rabbit/status"), x => x.Connected, "RabbitMQ connection", TimeSpan.FromSeconds(15));
 

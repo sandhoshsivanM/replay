@@ -22,6 +22,7 @@ The following is a proposed, generic software lifecycle mapping. The official ch
 - [003 — CI/CD and Render](003-cicd-render.md)
 - [04 — Verification and audit follow-up](004-verification.md)
 - [05 — Runnable release and demo handoff](005-release-materials.md)
+- [06 — Free cloud deployment preparation](006-free-cloud-deployment.md)
 
 ## Model and effort discipline
 

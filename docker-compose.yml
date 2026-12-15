@@ -5,10 +5,11 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       Replay__DisableRateLimit: "true"
-      ConnectionStrings__Replay: Host=postgres;Port=5432;Database=replay;Username=replay;Password=replay_dev_only
+      Replay__DemoPassword: ${REPLAY_DEMO_PASSWORD:?Set REPLAY_DEMO_PASSWORD in .env}
+      ConnectionStrings__Replay: Host=postgres;Port=5432;Database=replay;Username=replay;Password=${REPLAY_LOCAL_DB_PASSWORD:?Set REPLAY_LOCAL_DB_PASSWORD in .env}
       Rabbit__Host: rabbitmq
       Rabbit__User: replay
-      Rabbit__Password: replay_dev_only
+      Rabbit__Password: ${REPLAY_LOCAL_RABBIT_PASSWORD:?Set REPLAY_LOCAL_RABBIT_PASSWORD in .env}
     ports:
       - "127.0.0.1:5080:8080"
     depends_on:
@@ -28,7 +29,7 @@ services:
     environment:
       POSTGRES_DB: replay
       POSTGRES_USER: replay
-      POSTGRES_PASSWORD: replay_dev_only
+      POSTGRES_PASSWORD: ${REPLAY_LOCAL_DB_PASSWORD:?Set REPLAY_LOCAL_DB_PASSWORD in .env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes: ["replay-data:/var/lib/postgresql/data"]
@@ -41,7 +42,7 @@ services:
     image: rabbitmq:4-management-alpine
     environment:
       RABBITMQ_DEFAULT_USER: replay
-      RABBITMQ_DEFAULT_PASS: replay_dev_only
+      RABBITMQ_DEFAULT_PASS: ${REPLAY_LOCAL_RABBIT_PASSWORD:?Set REPLAY_LOCAL_RABBIT_PASSWORD in .env}
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"

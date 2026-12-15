@@ -1,11 +1,16 @@
 import { expect, test } from '@playwright/test';
 
-const api = process.env.REPLAY_API_URL ?? 'http://127.0.0.1:5080';
+const web = process.env.REPLAY_WEB_URL ?? 'http://localhost:5173';
+const api = process.env.REPLAY_API_URL ?? web;
 
 test.beforeEach(async ({ page }) => {
+  const password = process.env.REPLAY_DEMO_PASSWORD;
+  expect(password, 'REPLAY_DEMO_PASSWORD must be set for the protected demo').toBeTruthy();
+  const login = await page.request.post(`${api}/api/session`, { data: { password } });
+  expect(login.ok()).toBeTruthy();
   const reset = await page.request.post(`${api}/api/reset`);
   expect(reset.ok()).toBeTruthy();
-  await page.goto('/');
+  await page.goto(web);
   await expect(page.locator('.rail-bottom')).toContainText('API online', { timeout: 15_000 });
 });
 

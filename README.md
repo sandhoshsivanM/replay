@@ -21,10 +21,14 @@ REPLAY is an open-source, locally reproducible failure simulation and learning l
 ```sh
 git clone <repository-url>
 cd replay
+cp .env.example .env
+# Replace the placeholders in .env with independent random local-only values.
 docker compose up --build
 ```
 
-Open [http://localhost:5173](http://localhost:5173). The API is on port 5080; RabbitMQ management is on port 15672 (`replay` / `replay_dev_only`). The API health check is `http://localhost:5080/health`.
+Open [http://localhost:5173](http://localhost:5173). The dashboard asks for the `REPLAY_DEMO_PASSWORD` value from your local `.env`. The API is on port 5080; RabbitMQ management is on port 15672 (username `replay`, password from `REPLAY_LOCAL_RABBIT_PASSWORD` in `.env`). The API health check is `http://localhost:5080/health`.
+
+For browser-based free cloud account setup and hosted smoke verification, see [FreeCloudDeployment.md](docs/03-release/FreeCloudDeployment.md). No hosted deployment is verified until the hosted GitHub Actions workflow passes.
 
 To exercise the backend scenarios against the running PostgreSQL and RabbitMQ services, run:
 
@@ -38,37 +42,33 @@ npm run test:e2e
 
 These integration and browser tests target the running local stack. GitHub Actions runs both after Compose starts the services. Database and backpressure timings are recorded as local samples; CI asserts behavior and comparable result shape, not that one condition is universally faster. The UI keeps measurements in the current browser session and can export them as JSON.
 
-Reset the data and scenario modes from the **Reset lab** button, or run:
-
-```sh
-curl -X POST http://localhost:5080/api/reset
-```
+Sign in with the `REPLAY_DEMO_PASSWORD` value in `.env`. Reset synthetic data and scenario modes with the **Reset lab** button.
 
 Stop services with `docker compose down`. Remove the synthetic database volume as well with `docker compose down -v`.
 
 ## Local development
 
-The web app is a Vite React/TypeScript project under `src/Replay.Web`. The ASP.NET Core API project is under `src/Replay.Api`. PostgreSQL and RabbitMQ can be started separately with Compose; run the API with `dotnet run --project src/Replay.Api` and the web app with `npm install && npm run dev` in `src/Replay.Web`.
+The web app is a Vite React/TypeScript project under `src/Replay.Web`. The ASP.NET Core API project is under `src/Replay.Api`. PostgreSQL and RabbitMQ can be started separately with Compose; run the API with `dotnet run --project src/Replay.Api` and the web app with `npm install && npm run dev` in `src/Replay.Web`. Configure connection strings and the demo password through environment variables; never store credentials in tracked files.
 
 The API emits OpenTelemetry traces and metrics to its console. SignalR publishes RabbitMQ worker events to connected clients. The development credentials in Compose are intentionally local-only and must never be reused outside this sandbox.
 
 ## CI/CD and Render deployment
 
-`.github/workflows/build.yml` runs on pull requests and pushes to `main`. It builds .NET and the frontend, runs the npm security audit, validates Compose syntax, builds the production image, then starts the Compose stack and runs black-box integration coverage for all four scenarios.
+`.github/workflows/build.yml` runs on pull requests and pushes to `main`. It builds .NET and the frontend, runs the npm security audit, validates Compose syntax, builds the production image, then starts the Compose stack and runs black-box integration and Chromium coverage for all four scenarios. A manual `workflow_dispatch` option runs the suites against a configured hosted demo; it resets its shared lab state.
 
-The deployment draft is configured to serve the React build and API from one web service, with private RabbitMQ storage and managed PostgreSQL. These are planned resources only; none are provisioned.
+The Render Blueprint is prepared for one free web service. PostgreSQL and RabbitMQ are external Neon and CloudAMQP free services, configured through dashboard-only secrets. None are provisioned.
 
-**Deployment status: not deployed.** The current Render Blueprint planning attempt returned `need_payment_info` for the web service, RabbitMQ, and PostgreSQL; no cloud resources were created. The earlier planning estimate was about US$20.25/month before taxes or usage beyond included allowances. It is an estimate only, not a quote; verify the current [Render pricing](https://render.com/pricing) before approval. Do not approve a Render sync until its live plan, costs, and security posture have been reviewed.
+**Deployment status: not deployed or verified.** No Render service, Neon project, or CloudAMQP instance was created. Follow [FreeCloudDeployment.md](docs/03-release/FreeCloudDeployment.md) for account setup, dashboard secret configuration, quota review, and hosted GitHub Actions verification. Do not add payment details or move a resource off its free plan.
 
-The [`render.yaml`](render.yaml) is a deployment draft, not evidence of a live service. It must not be exposed as a public multi-user demo yet: the current API has process-wide shared scenario state, and reset/mode controls are unauthenticated. Add and review access controls and isolation before any public deployment. A local Compose run is the supported runnable release for now.
+The [`render.yaml`](render.yaml) is a deployment draft, not evidence of a live service. The API now requires a restricted demo passphrase for scenario controls and shares state among all authorized users. The demo is for trusted participants, not multi-user isolation or production use.
 
 ## Safety and limitations
 
 - All example data is synthetic. Never connect this lab to a production broker or database.
 - Compose binds published ports to loopback. Keep it local and do not expose it to a public network.
-- Compose disables the API request limiter for repeatable local scenario testing; this override is unsafe on a public service. The regular API configuration keeps the limiter enabled.
+- Compose disables the API request limiter for repeatable local scenario testing; this override is safe only because published ports bind to loopback. Hosted configuration keeps rate limiting enabled.
 - Traffic generation has hard request and concurrency limits; the RabbitMQ failure path dead-letters after one redelivery.
-- This MVP has no authentication, hosted multi-user mode, payment integration, or production-grade financial semantics.
+- Hosted access uses a shared demo passphrase; all authorized visitors share the same state. There is no per-user isolation, payment integration, or production-grade financial semantics.
 - Database timings are measurements from the current local environment, not universal benchmark claims.
 - Scenario state is process-local and resets when the API restarts. The ledger and query fixture data live in the Compose PostgreSQL volume.
 - The comparison history is browser-session-local; use its JSON export to retain run conditions and outcomes. Reset clears that browser's comparison history and the lab data.

@@ -5,6 +5,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      hosted_smoke:
+        description: Run the complete scenario suites against the configured public demo (resets its shared lab state)
+        required: true
+        default: false
+        type: boolean
 permissions:
   contents: read
 jobs:
@@ -38,6 +44,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: docker compose config --quiet
+        env:
+          REPLAY_DEMO_PASSWORD: compose-config-check-only
+          REPLAY_LOCAL_DB_PASSWORD: compose-config-check-only
+          REPLAY_LOCAL_RABBIT_PASSWORD: compose-config-check-only
       - run: docker build --tag replay-ci:${{ github.sha }} .
   integration:
     runs-on: ubuntu-latest
@@ -51,6 +61,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Create an ephemeral demo password for this CI run
+        run: |
+          {
+            echo "REPLAY_DEMO_PASSWORD=$(openssl rand -hex 32)"
+            echo "REPLAY_LOCAL_DB_PASSWORD=$(openssl rand -hex 32)"
+            echo "REPLAY_LOCAL_RABBIT_PASSWORD=$(openssl rand -hex 32)"
+          } >> "$GITHUB_ENV"
       - name: Start local dependencies and application
         run: docker compose up --build --detach
       - name: Exercise all four scenarios against real services
@@ -67,7 +84,7 @@ jobs:
         run: npm run test:e2e
         working-directory: src/Replay.Web
         env:
-          REPLAY_API_URL: http://127.0.0.1:5080
+          REPLAY_API_URL: http://localhost:5080
           REPLAY_WEB_URL: http://localhost:5173
       - name: Collect service logs on failure
         if: failure()
@@ -75,3 +92,40 @@ jobs:
       - name: Stop stack and remove test data
         if: always()
         run: docker compose down --volumes --remove-orphans
+  hosted-smoke:
+    if: github.event_name == 'workflow_dispatch' && inputs.hosted_smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Require hosted demo configuration
+        run: |
+          test -n "$REPLAY_BASE_URL" || { echo 'Set repository variable REPLAY_BASE_URL.'; exit 1; }
+          test -n "$REPLAY_DEMO_PASSWORD" || { echo 'Set repository secret REPLAY_DEMO_PASSWORD.'; exit 1; }
+        env:
+          REPLAY_BASE_URL: ${{ vars.REPLAY_BASE_URL }}
+          REPLAY_DEMO_PASSWORD: ${{ secrets.REPLAY_DEMO_PASSWORD }}
+      - name: Run the four service-backed scenario integration tests against the hosted app
+        run: dotnet test Replay.sln --configuration Release
+        env:
+          REPLAY_API_URL: ${{ vars.REPLAY_BASE_URL }}
+          REPLAY_DEMO_PASSWORD: ${{ secrets.REPLAY_DEMO_PASSWORD }}
+      - name: Install browser test dependencies
+        run: npm ci
+        working-directory: src/Replay.Web
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: src/Replay.Web
+      - name: Verify all four hosted browser flows
+        run: npm run test:e2e
+        working-directory: src/Replay.Web
+        env:
+          REPLAY_API_URL: ${{ vars.REPLAY_BASE_URL }}
+          REPLAY_WEB_URL: ${{ vars.REPLAY_BASE_URL }}
+          REPLAY_DEMO_PASSWORD: ${{ secrets.REPLAY_DEMO_PASSWORD }}

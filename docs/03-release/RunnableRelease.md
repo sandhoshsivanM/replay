@@ -2,6 +2,8 @@
 
 REPLAY is available as a local Docker Compose release. It uses synthetic records and keeps published ports bound to loopback. No public website is currently deployed.
 
+For the restricted external-service deployment, see [FreeCloudDeployment.md](FreeCloudDeployment.md). The free cloud target is not deployed or verified by this local guide.
+
 ## Requirements
 
 - Docker Engine and Docker Compose v2
@@ -13,6 +15,8 @@ REPLAY is available as a local Docker Compose release. It uses synthetic records
 ```sh
 git clone https://github.com/sandhoshsivanM/replay.git
 cd replay
+cp .env.example .env
+# Edit .env and replace all placeholders with independent random local-only values.
 docker compose up --build -d
 ```
 
@@ -31,6 +35,10 @@ The API seeds 20,000 synthetic query records. It creates an empty synthetic ledg
 With the Compose stack running, from the repository root:
 
 ```sh
+set -a
+. ./.env
+set +a
+REPLAY_API_URL=http://127.0.0.1:5080 \
 dotnet test Replay.sln --configuration Release
 ```
 
@@ -40,10 +48,10 @@ Run the browser flows from the web project:
 cd src/Replay.Web
 npm ci
 npx playwright install chromium
-npm run test:e2e
+REPLAY_WEB_URL=http://localhost:5173 npm run test:e2e
 ```
 
-The same service-backed integration and Chromium tests passed in [GitHub Actions run 49524515371](https://github.com/sandhoshsivanM/replay/actions/runs/49524515371).
+Before the free-cloud preparation changes, the service-backed integration and Chromium tests passed in [GitHub Actions run 49524515371](https://github.com/sandhoshsivanM/replay/actions/runs/49524515371). Re-run GitHub Actions after these changes before treating this version as verified.
 
 ## Stop and reset
 
@@ -61,6 +69,6 @@ The dashboard's **Reset lab** button clears the synthetic ledger, scenario modes
 
 ## Safety and hosting status
 
-Use only synthetic data. Do not connect the lab to production databases, queues, or workloads. The Compose ports bind to loopback, and the development broker credentials are for local use only.
+Use only synthetic data. Do not connect the lab to production databases, queues, or workloads. Compose ports bind to loopback. Use unique local-only values in `.env`; it is ignored by Git.
 
-The current API's scenario controls are unauthenticated and share process-wide state. Treat Compose as a local single-user release. The Render Blueprint is not deployed; there is no public URL. Resolve access controls and learner-state isolation before making a hosted instance public.
+Scenario APIs and SignalR require a demo login. In local Compose, the code is the `REPLAY_DEMO_PASSWORD` value in `.env`. The local stack is intended for a single learner. The optional hosted demo also has shared state and is not per-user isolated; see [FreeCloudDeployment.md](FreeCloudDeployment.md). No hosted deployment is considered verified until its opt-in GitHub Actions smoke run passes.

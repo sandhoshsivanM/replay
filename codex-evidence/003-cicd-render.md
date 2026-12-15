@@ -30,11 +30,12 @@
 - `dotnet build Replay.sln --configuration Release` — succeeded with zero warnings/errors after packaging and rate-limit changes.
 - `npm ci` — succeeded, npm reported zero vulnerabilities; `npm run build` succeeded.
 - Ruby's YAML parser accepted `docker-compose.yml`, `render.yaml`, and `.github/workflows/build.yml`.
-- No Render Blueprint was applied and no cloud resources were created.
+- GitHub Actions run `49513388901` — passed frontend audit/build, backend restore/build, Compose config validation, and production Docker image build.
+- A Render Blueprint (`exs-dcggvu0473hc73aa6edg`) was created in the user-confirmed `AirLine Project` workspace and its first sync was planned. Planning failed with `need_payment_info` for the web service, RabbitMQ service, and Postgres database. The Blueprint reports `resources: []`; no cloud resources were created or billed.
 
 ## Limits and human review
 - Docker is not installed in this environment, so container build/runtime and service-to-service behavior cannot be executed locally. GitHub Actions will run a Docker build once code is pushed.
-- The Render account lists one workspace named `AirLine Project`; user confirmation is required before applying infrastructure.
+- The user confirmed the `AirLine Project` workspace for planning. The Render account needs payment information before the resource plan can be generated.
 - GitHub CLI authentication is invalid and no GitHub remote exists in the local repository. The public repository and push remain incomplete until GitHub access is authenticated.
 - Render plan application could incur the estimated ongoing monthly charges. The deployment plan must be reviewed and approved before creation.
 - Public demo state is shared across visitors. Rate limiting and synthetic data reduce risk but do not constitute production-grade abuse protection or multi-tenant isolation.

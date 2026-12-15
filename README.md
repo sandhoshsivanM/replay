@@ -2,6 +2,9 @@
 
 **Break systems before production does.**
 
+- **Live demo:** https://replay-sdxa.onrender.com (restricted: ask the owner for the access code; the first visit after idle can take about a minute)
+- **Hosted verification:** [GitHub Actions run 49564503647](https://github.com/sandhoshsivanM/replay/actions/runs/49564503647) passed all four scenarios against the live app ([details](docs/03-release/HostedVerification.md))
+
 REPLAY is an open-source, locally reproducible failure simulation and learning lab for backend developers. Run synthetic workloads, trigger bounded failures, inspect results, apply a mitigation, and compare outcomes. This is an educational sandbox, not a production chaos platform.
 
 ## Scenarios
@@ -28,7 +31,7 @@ docker compose up --build
 
 Open [http://localhost:5173](http://localhost:5173). The dashboard asks for the `REPLAY_DEMO_PASSWORD` value from your local `.env`. The API is on port 5080; RabbitMQ management is on port 15672 (username `replay`, password from `REPLAY_LOCAL_RABBIT_PASSWORD` in `.env`). The API health check is `http://localhost:5080/health`.
 
-For browser-based free cloud account setup and hosted smoke verification, see [FreeCloudDeployment.md](docs/03-release/FreeCloudDeployment.md). No hosted deployment is verified until the hosted GitHub Actions workflow passes.
+For the free cloud deployment and how to recreate it, see [FreeCloudDeployment.md](docs/03-release/FreeCloudDeployment.md).
 
 To exercise the backend scenarios against the running PostgreSQL and RabbitMQ services, run:
 
@@ -56,11 +59,11 @@ The API emits OpenTelemetry traces and metrics to its console. SignalR publishes
 
 `.github/workflows/build.yml` runs on pull requests and pushes to `main`. It builds .NET and the frontend, runs the npm security audit, validates Compose syntax, builds the production image, then starts the Compose stack and runs black-box integration and Chromium coverage for all four scenarios. A manual `workflow_dispatch` option runs the suites against a configured hosted demo; it resets its shared lab state.
 
-The Render Blueprint is prepared for one free web service. PostgreSQL and RabbitMQ are external Neon and CloudAMQP free services, configured through dashboard-only secrets. None are provisioned.
+The app runs as one free Render web service. PostgreSQL is an external Neon free database, and the AMQP broker is an external CloudAMQP free instance (LavinMQ). All three connection secrets are set only in the Render dashboard.
 
-**Deployment status: not deployed or verified.** No Render service, Neon project, or CloudAMQP instance was created. Follow [FreeCloudDeployment.md](docs/03-release/FreeCloudDeployment.md) for account setup, dashboard secret configuration, quota review, and hosted GitHub Actions verification. Do not add payment details or move a resource off its free plan.
+**Deployment status: deployed and verified on 2026-12-15.** The service is at https://replay-sdxa.onrender.com, from commit `b201151`. Hosted xUnit and Playwright suites passed in [run 49564503647](https://github.com/sandhoshsivanM/replay/actions/runs/49564503647). Free-tier limits: the service sleeps after 15 minutes idle and wakes in about a minute; Neon scales to zero; broker and database quotas apply. Do not add payment details or move a resource off its free plan.
 
-The [`render.yaml`](render.yaml) is a deployment draft, not evidence of a live service. The API now requires a restricted demo passphrase for scenario controls and shares state among all authorized users. The demo is for trusted participants, not multi-user isolation or production use.
+The [`render.yaml`](render.yaml) records the service settings. The API requires a restricted demo passphrase for scenario controls and shares state among all authorized users. The demo is for trusted participants, not multi-user isolation or production use.
 
 ## Safety and limitations
 
@@ -77,7 +80,7 @@ The [`render.yaml`](render.yaml) is a deployment draft, not evidence of a live s
 
 The initial planning artifacts are in [`docs/01-understand`](docs/01-understand/). Scenario outcomes, target user fit, and learning efficacy require human review and user validation. See [`AGENTS.md`](AGENTS.md) for project constraints.
 
-For the submission handoff, see [`docs/03-release/RunnableRelease.md`](docs/03-release/RunnableRelease.md), the [demo script](docs/03-release/DemoScript.md), and the [submission checklist](docs/03-release/SubmissionChecklist.md).
+For the submission handoff, see [`RunnableRelease.md`](docs/03-release/RunnableRelease.md), [`HostedVerification.md`](docs/03-release/HostedVerification.md), [`FinalSecurityReview.md`](docs/03-release/FinalSecurityReview.md), the [demo script](docs/03-release/DemoScript.md), the [submission checklist](docs/03-release/SubmissionChecklist.md), and the [final submission report](docs/03-release/FinalSubmissionReport.md).
 
 ## License
 

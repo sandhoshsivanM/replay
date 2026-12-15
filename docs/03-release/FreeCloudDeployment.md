@@ -1,12 +1,25 @@
 # REPLAY free cloud deployment
 
-This guide deploys a restricted REPLAY demonstration for **$0/month while every provider stays within its free plan and quota**. No cloud account, database, queue, or public service has been provisioned by this change. The first deployment still requires the account setup and browser actions below.
+This guide deploys a restricted REPLAY demonstration for **$0/month while every provider stays within its free plan and quota**.
+
+## Current deployment (2026-12-15)
+
+| Item | Value |
+| --- | --- |
+| Live URL | https://replay-sdxa.onrender.com |
+| Render | web service `replay`, plan `free`, singapore, Docker, auto-deploy from `main`. Created through the Render API with the settings in `render.yaml` (not a Blueprint sync) |
+| Database | Neon PostgreSQL, pooled endpoint in ap-southeast-1, TLS verify-full |
+| Broker | CloudAMQP instance running **LavinMQ 2.11.2** (AMQP 0-9-1 compatible, not RabbitMQ), AMQPS with TLS 1.3 |
+| Hosted verification | Passed: [run 49564503647](https://github.com/sandhoshsivanM/replay/actions/runs/49564503647). See [HostedVerification.md](HostedVerification.md) |
+| Still to confirm in the browser | Neon project plan shows **Free**; CloudAMQP instance plan is the free tier. No payment method on Render, Neon or CloudAMQP |
+
+The steps below record how to recreate the deployment.
 
 ## Architecture and limitations
 
 - One Render Free Docker Web Service serves the ASP.NET Core API and compiled React site from the same origin. Its blueprint provisions no database, broker, disk, or worker.
 - Neon Free provides PostgreSQL. The app accepts Neon PostgreSQL connection URIs, requires TLS with certificate and hostname validation in production, and preserves channel binding when requested.
-- CloudAMQP Little Lemur Free provides RabbitMQ. The app accepts the provider's `amqps://` URI, including its supplied virtual host, and enables automatic connection and topology recovery.
+- A CloudAMQP free instance provides the AMQP broker. The current instance runs LavinMQ, an AMQP 0-9-1 broker that is compatible with the RabbitMQ .NET client for the operations REPLAY uses (verified in [HostedVerification.md](HostedVerification.md)). A RabbitMQ Little Lemur instance also works. The app accepts the provider's `amqps://` URI, including its supplied virtual host, and enables automatic connection and topology recovery.
 - The API protects every scenario endpoint and SignalR hub with an eight-hour, HTTP-only, secure (in production), SameSite=Strict authentication cookie. Set one long random demo passphrase in Render; do not publish it. The UI has a sign-in gate and sign-out button.
 - This is **restricted access, not per-learner state isolation**. All authenticated visitors share the same scenario flags, database ledger, broker queues, and reset action. Give the access phrase only to trusted demo participants and avoid concurrent runs. Never store real or confidential data here.
 - Render Free services sleep after 15 minutes without inbound traffic and may take about a minute to wake. They have ephemeral local filesystems and can restart. Render documents a shared 750 free instance-hours/workspace/month allowance and bandwidth/build limits; excess usage can suspend builds/services when no payment method is present. The service is a demo, not a production availability target. [Render free service limits](https://render.com/docs/free)

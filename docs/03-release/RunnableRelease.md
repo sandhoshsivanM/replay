@@ -1,8 +1,11 @@
 # REPLAY runnable release
 
-REPLAY is available as a local Docker Compose release. It uses synthetic records and keeps published ports bound to loopback. No public website is currently deployed.
+REPLAY is available in two ways:
 
-For the restricted external-service deployment, see [FreeCloudDeployment.md](FreeCloudDeployment.md). The free cloud target is not deployed or verified by this local guide.
+1. **Hosted restricted demo:** https://replay-sdxa.onrender.com. Ask the project owner for the access code; it is not published. The free service sleeps when idle, so the first visit can take about a minute. Hosted verification passed in [run 49564503647](https://github.com/sandhoshsivanM/replay/actions/runs/49564503647); see [HostedVerification.md](HostedVerification.md).
+2. **Local Docker Compose release:** described below. It uses synthetic records and binds published ports to loopback.
+
+Deployment details: [FreeCloudDeployment.md](FreeCloudDeployment.md).
 
 ## Requirements
 
@@ -51,7 +54,7 @@ npx playwright install chromium
 REPLAY_WEB_URL=http://localhost:5173 npm run test:e2e
 ```
 
-Before the free-cloud preparation changes, the service-backed integration and Chromium tests passed in [GitHub Actions run 49524515371](https://github.com/sandhoshsivanM/replay/actions/runs/49524515371). Re-run GitHub Actions after these changes before treating this version as verified.
+At commit `b201151`, the service-backed integration and Chromium tests passed on GitHub's runners in [GitHub Actions run 49564503647](https://github.com/sandhoshsivanM/replay/actions/runs/49564503647), both against Compose and against the hosted demo.
 
 ## Stop and reset
 
@@ -71,4 +74,4 @@ The dashboard's **Reset lab** button clears the synthetic ledger, scenario modes
 
 Use only synthetic data. Do not connect the lab to production databases, queues, or workloads. Compose ports bind to loopback. Use unique local-only values in `.env`; it is ignored by Git.
 
-Scenario APIs and SignalR require a demo login. In local Compose, the code is the `REPLAY_DEMO_PASSWORD` value in `.env`. The local stack is intended for a single learner. The optional hosted demo also has shared state and is not per-user isolated; see [FreeCloudDeployment.md](FreeCloudDeployment.md). No hosted deployment is considered verified until its opt-in GitHub Actions smoke run passes.
+Scenario APIs and SignalR require a demo login. In local Compose, the code is the `REPLAY_DEMO_PASSWORD` value in `.env`. The local stack is intended for a single learner. The optional hosted demo also has shared state and is not per-user isolated; see [FreeCloudDeployment.md](FreeCloudDeployment.md). The hosted deployment passed its opt-in GitHub Actions smoke run on 2026-12-15 (run 49564503647).

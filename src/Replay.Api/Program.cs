@@ -28,7 +28,8 @@ if (Uri.TryCreate(connectionString, UriKind.Absolute, out var databaseUri) && (d
 }
 builder.Services.AddDbContext<ReplayDb>(o => o.UseNpgsql(connectionString));
 builder.Services.AddCors();
-builder.Services.AddRateLimiter(options => {
+var disableRateLimit = builder.Configuration.GetValue<bool>("Replay:DisableRateLimit");
+if (!disableRateLimit) builder.Services.AddRateLimiter(options => {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
         RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions {
@@ -48,7 +49,7 @@ builder.Services.AddOpenTelemetry().ConfigureResource(r => r.AddService("replay-
 
 var app = builder.Build();
 app.UseCors(p => p.WithOrigins("http://localhost:5173").AllowAnyHeader().AllowAnyMethod());
-app.UseRateLimiter();
+if (!disableRateLimit) app.UseRateLimiter();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
@@ -57,12 +58,11 @@ app.MapGet("/api/status", (LabState state) => new { state.IdempotencyFixed, stat
 app.MapPost("/api/reset", async (ReplayDb db, LabState state, RabbitLab rabbit) => {
     await db.Database.EnsureCreatedAsync();
     await db.Ledger.ExecuteDeleteAsync();
-    await db.Records.ExecuteDeleteAsync();
     await db.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS replay_records_reference_pattern_idx");
     state.IdempotencyFixed = false; state.ConsumerFailing = false; state.BackpressureEnabled = false; state.DatabaseIndexEnabled = false;
-    state.MessagesPublished = 0; state.MessagesProcessed = 0; state.MessagesRedelivered = 0;
+    state.MessagesPublished = 0; state.MessagesProcessed = 0; state.MessagesRedelivered = 0; state.MessagesReplayed = 0;
     rabbit.EnsureQueue(); rabbit.ClearQueues();
-    await Seed(db);
+    if (!await db.Records.AnyAsync()) await Seed(db);
     return Results.Ok(new { message = "Lab reset", seededRecords = await db.Records.CountAsync() });
 });
 
@@ -80,7 +80,7 @@ app.MapPost("/api/idempotency/charge", async (ChargeRequest request, ReplayDb db
         }
     }
     var after = await db.Ledger.CountAsync();
-    return Results.Ok(new { duplicateRequest = after == before, committedEffects = after, mode = state.IdempotencyFixed ? "protected" : "unprotected" });
+    return Results.Ok(new { duplicateRequest = after == before, committedEffects = after, amountCents = Math.Clamp(request.AmountCents, 1, 100000), mode = state.IdempotencyFixed ? "protected" : "unprotected" });
 });
 app.MapGet("/api/idempotency/ledger", async (ReplayDb db) => new { count = await db.Ledger.CountAsync(), totalCents = await db.Ledger.SumAsync(x => (long)x.AmountCents) });
 
@@ -89,6 +89,11 @@ app.MapPost("/api/rabbit/publish", async (MessageRequest request, RabbitLab rabb
     var count = Math.Clamp(request.Count, 1, 20);
     for (var i = 0; i < count; i++) await rabbit.PublishAsync($"synthetic-event-{Guid.NewGuid():N}");
     return Results.Ok(new { published = count });
+});
+app.MapGet("/api/rabbit/status", (RabbitLab rabbit) => rabbit.GetStatus());
+app.MapPost("/api/rabbit/replay", (RabbitLab rabbit, LabState state) => {
+    if (state.ConsumerFailing) return Results.Conflict(new { error = "Recover the consumer before replaying dead-lettered messages." });
+    return Results.Ok(rabbit.ReplayDeadLetters());
 });
 
 app.MapPost("/api/database/mode", async (ModeRequest request, ReplayDb db, LabState state) => {
@@ -100,10 +105,10 @@ app.MapPost("/api/database/mode", async (ModeRequest request, ReplayDb db, LabSt
 app.MapPost("/api/database/run", async (QueryRequest request, ReplayDb db, LabState state) => {
     var needle = string.IsNullOrWhiteSpace(request.Search) ? "order-1" : request.Search[..Math.Min(request.Search.Length, 40)];
     var timer = Stopwatch.StartNew();
-    // The leading-wildcard expression intentionally prevents a normal B-tree lookup in the slow path.
+    // The prefix expression is eligible for the text_pattern_ops index; the planner still chooses the actual plan.
     var hits = await db.Records.Where(x => x.Reference.StartsWith(needle)).Take(100).Select(x => x.Id).ToListAsync();
     timer.Stop();
-    return Results.Ok(new { indexEnabled = state.DatabaseIndexEnabled, matches = hits.Count, elapsedMs = timer.Elapsed.TotalMilliseconds, seededRecords = await db.Records.CountAsync(), query = state.DatabaseIndexEnabled ? "prefix search with text_pattern_ops index" : "prefix search without index" });
+    return Results.Ok(new { indexEnabled = state.DatabaseIndexEnabled, matches = hits.Count, elapsedMs = timer.Elapsed.TotalMilliseconds, seededRecords = await db.Records.CountAsync(), search = needle, query = state.DatabaseIndexEnabled ? "prefix search with text_pattern_ops index" : "prefix search without index" });
 });
 app.MapPost("/api/backpressure/run", async (LoadRequest request, LabState state) => {
     var count = Math.Clamp(request.Requests, 1, 200);
@@ -144,7 +149,7 @@ public sealed class ReplayDb(DbContextOptions<ReplayDb> options) : DbContext(opt
 }
 public sealed class LedgerEntry { public long Id { get; set; } public string IdempotencyKey { get; set; } = ""; public int AmountCents { get; set; } public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow; }
 public sealed class LabRecord { public long Id { get; set; } public string Reference { get; set; } = ""; public string Payload { get; set; } = ""; }
-public sealed class LabState { public volatile bool IdempotencyFixed; public volatile bool ConsumerFailing; public volatile bool BackpressureEnabled; public volatile bool DatabaseIndexEnabled; public long MessagesPublished; public long MessagesProcessed; public long MessagesRedelivered; }
+public sealed class LabState { public volatile bool IdempotencyFixed; public volatile bool ConsumerFailing; public volatile bool BackpressureEnabled; public volatile bool DatabaseIndexEnabled; public long MessagesPublished; public long MessagesProcessed; public long MessagesRedelivered; public long MessagesReplayed; }
 public sealed class LabHub : Hub { }
 public record ModeRequest(bool Enabled);
 public record ChargeRequest(string Key, int AmountCents = 1250);
@@ -159,6 +164,8 @@ public sealed class RabbitLab : BackgroundService {
     public RabbitLab(IConfiguration configuration, LabState state, IHubContext<LabHub> hub) { _configuration = configuration; _state = state; _hub = hub; }
     public void EnsureQueue() { lock (_channelLock) { try { _channel?.QueueDeclare("replay.dead", durable: false, exclusive: false, autoDelete: false); var args = new Dictionary<string, object> { ["x-dead-letter-exchange"] = "", ["x-dead-letter-routing-key"] = "replay.dead" }; _channel?.QueueDeclare("replay.events", durable: false, exclusive: false, autoDelete: false, arguments: args); } catch { } } }
     public void ClearQueues() { lock (_channelLock) { _channel?.QueuePurge("replay.events"); _channel?.QueuePurge("replay.dead"); } }
+    public object GetStatus() { lock (_channelLock) { if (_channel is null) return new { connected = false, eventsReady = 0u, deadLettersReady = 0u, _state.MessagesPublished, _state.MessagesProcessed, _state.MessagesRedelivered, _state.MessagesReplayed }; var events = _channel.QueueDeclarePassive("replay.events"); var dead = _channel.QueueDeclarePassive("replay.dead"); return new { connected = true, eventsReady = events.MessageCount, deadLettersReady = dead.MessageCount, _state.MessagesPublished, _state.MessagesProcessed, _state.MessagesRedelivered, _state.MessagesReplayed }; } }
+    public object ReplayDeadLetters() { lock (_channelLock) { if (_channel is null) throw new InvalidOperationException("RabbitMQ is not connected yet."); uint replayed = 0; while (replayed < 20 && _channel.BasicGet("replay.dead", false) is { } delivery) { _channel.BasicPublish("", "replay.events", null, delivery.Body); _channel.BasicAck(delivery.DeliveryTag, false); replayed++; } Interlocked.Add(ref _state.MessagesReplayed, replayed); var events = _channel.QueueDeclarePassive("replay.events"); var dead = _channel.QueueDeclarePassive("replay.dead"); return new { replayed, eventsReady = events.MessageCount, deadLettersReady = dead.MessageCount, _state.MessagesReplayed }; } }
     public Task PublishAsync(string message) { lock (_channelLock) { if (_channel is null) throw new InvalidOperationException("RabbitMQ is not connected yet."); var body = System.Text.Encoding.UTF8.GetBytes(message); _channel.BasicPublish("", "replay.events", null, body); Interlocked.Increment(ref _state.MessagesPublished); } return Task.CompletedTask; }
     protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
         while (!stoppingToken.IsCancellationRequested && _channel is null) {

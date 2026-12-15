@@ -34,8 +34,8 @@
 - A Render Blueprint (`exs-dcggvu0473hc73aa6edg`) was created in the user-confirmed `AirLine Project` workspace and its first sync was planned. Planning failed with `need_payment_info` for the web service, RabbitMQ service, and Postgres database. The Blueprint reports `resources: []`; no cloud resources were created or billed.
 
 ## Limits and human review
-- Docker is not installed in this environment, so container build/runtime and service-to-service behavior cannot be executed locally. GitHub Actions will run a Docker build once code is pushed.
+- Docker is not installed in this environment, so container runtime and service-to-service behavior cannot be executed locally. Follow-up integration automation is described in `docs/02-verify/RuntimeVerification.md`; it still needs a passing Docker-enabled CI run after the latest changes.
 - The user confirmed the `AirLine Project` workspace for planning. The Render account needs payment information before the resource plan can be generated.
-- GitHub CLI authentication is invalid and no GitHub remote exists in the local repository. The public repository and push remain incomplete until GitHub access is authenticated.
+- The public repository and Git remote were subsequently created. GitHub CLI authentication is currently invalid in this environment, so this working-tree update cannot be pushed until credentials are restored.
 - Render plan application could incur the estimated ongoing monthly charges. The deployment plan must be reviewed and approved before creation.
 - Public demo state is shared across visitors. Rate limiting and synthetic data reduce risk but do not constitute production-grade abuse protection or multi-tenant isolation.

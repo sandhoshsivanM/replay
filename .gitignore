@@ -12,3 +12,5 @@
 *.tsbuildinfo
 *.tsbuildinfo
 **/work/
+src/Replay.Web/playwright-report/
+src/Replay.Web/test-results/

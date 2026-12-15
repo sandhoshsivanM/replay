@@ -7,7 +7,7 @@ REPLAY is an open-source, locally reproducible failure simulation and learning l
 ## Scenarios
 
 1. **Duplicate financial transactions:** submit the same idempotency key twice and compare unprotected behavior with a key guard. All charges are synthetic ledger entries.
-2. **RabbitMQ consumer failure:** publish a synthetic event while failure mode is active. The first failed delivery is requeued; a second failed delivery is dead-lettered to prevent an unbounded redelivery loop. Restore the consumer and publish another event to observe recovery.
+2. **RabbitMQ consumer failure:** publish a synthetic event while failure mode is active. The first failed delivery is requeued; a second failed delivery is dead-lettered to prevent an unbounded redelivery loop. Restore the consumer, inspect queue counters, then replay up to 20 dead-lettered messages.
 3. **Database query bottleneck:** run the same prefix lookup over 20,000 generated rows with the PostgreSQL pattern index disabled and enabled. Timings vary by machine and database state; the query planner may choose different plans depending on fixture size and cache state.
 4. **Traffic overload:** generate a capped burst (maximum 200 requests) and compare waiting work with immediate rejection above a concurrency limit.
 
@@ -26,6 +26,18 @@ docker compose up --build
 
 Open [http://localhost:5173](http://localhost:5173). The API is on port 5080; RabbitMQ management is on port 15672 (`replay` / `replay_dev_only`). The API health check is `http://localhost:5080/health`.
 
+To exercise the backend scenarios against the running PostgreSQL and RabbitMQ services, run:
+
+```sh
+dotnet test Replay.sln --configuration Release
+cd src/Replay.Web
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+These integration and browser tests target the running local stack. GitHub Actions runs both after Compose starts the services. Database and backpressure timings are recorded as local samples; CI asserts behavior and comparable result shape, not that one condition is universally faster. The UI keeps measurements in the current browser session and can export them as JSON.
+
 Reset the data and scenario modes from the **Reset lab** button, or run:
 
 ```sh
@@ -42,22 +54,24 @@ The API emits OpenTelemetry traces and metrics to its console. SignalR publishes
 
 ## CI/CD and Render deployment
 
-`.github/workflows/build.yml` runs on pull requests and pushes to `main`. It restores and builds .NET, installs the frontend from its lockfile and runs the npm security audit, validates Compose syntax, and builds the production image. The repository's [`render.yaml`](render.yaml) defines the Render Blueprint. After the Blueprint is connected to this GitHub repository, Render deploys the `main` branch only after GitHub checks pass.
+`.github/workflows/build.yml` runs on pull requests and pushes to `main`. It builds .NET and the frontend, runs the npm security audit, validates Compose syntax, builds the production image, then starts the Compose stack and runs black-box integration coverage for all four scenarios.
 
-The Render web service serves the React build and API from the same origin. Render also provisions private RabbitMQ with a persistent disk and a managed PostgreSQL database. The RabbitMQ management port is not exposed publicly. Render generates the broker password and passes it privately to the API.
+The deployment draft is configured to serve the React build and API from one web service, with private RabbitMQ storage and managed PostgreSQL. These are planned resources only; none are provisioned.
 
-**Estimated Render infrastructure cost (researched 2026-12-15): about US$20.25/month** before taxes or usage beyond included allowances: $7 for the always-on web service, $7 for RabbitMQ private compute, $6 for PostgreSQL, and about $0.25 for a 1 GB RabbitMQ disk. Pricing can change; see [Render pricing](https://render.com/pricing). Render's free web service sleeps when idle and its free Postgres database expires after 30 days, so the Blueprint uses paid plans for a persistent demo.
+**Deployment status: not deployed.** The current Render Blueprint planning attempt returned `need_payment_info` for the web service, RabbitMQ, and PostgreSQL; no cloud resources were created. The earlier planning estimate was about US$20.25/month before taxes or usage beyond included allowances. It is an estimate only, not a quote; verify the current [Render pricing](https://render.com/pricing) before approval. Do not approve a Render sync until its live plan, costs, and security posture have been reviewed.
 
-To provision it, connect the GitHub repository to Render and create a Blueprint from `render.yaml`. Review the planned resources and bill before approving the first sync. After deployment, open the Render web service URL; `/health` is the service health check. The public demo uses synthetic, shared state and is rate limited to 20 requests per minute per client IP. Do not enter personal or confidential data. This setup is for a demonstration, not production financial processing or a hardened multi-tenant service.
+The [`render.yaml`](render.yaml) is a deployment draft, not evidence of a live service. It must not be exposed as a public multi-user demo yet: the current API has process-wide shared scenario state, and reset/mode controls are unauthenticated. Add and review access controls and isolation before any public deployment. A local Compose run is the supported runnable release for now.
 
 ## Safety and limitations
 
 - All example data is synthetic. Never connect this lab to a production broker or database.
 - Compose binds published ports to loopback. Keep it local and do not expose it to a public network.
+- Compose disables the API request limiter for repeatable local scenario testing; this override is unsafe on a public service. The regular API configuration keeps the limiter enabled.
 - Traffic generation has hard request and concurrency limits; the RabbitMQ failure path dead-letters after one redelivery.
 - This MVP has no authentication, hosted multi-user mode, payment integration, or production-grade financial semantics.
 - Database timings are measurements from the current local environment, not universal benchmark claims.
 - Scenario state is process-local and resets when the API restarts. The ledger and query fixture data live in the Compose PostgreSQL volume.
+- The comparison history is browser-session-local; use its JSON export to retain run conditions and outcomes. Reset clears that browser's comparison history and the lab data.
 
 ## Project stage
 

@@ -4,6 +4,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
+      Replay__DisableRateLimit: "true"
       ConnectionStrings__Replay: Host=postgres;Port=5432;Database=replay;Username=replay;Password=replay_dev_only
       Rabbit__Host: rabbitmq
       Rabbit__User: replay

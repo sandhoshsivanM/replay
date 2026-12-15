@@ -15,6 +15,8 @@ Follow the approved initial scope and record decisions. Do not expand into hoste
 
 ## Security and privacy
 - Default to local-only access and least privilege.
+- The Compose-only `Replay__DisableRateLimit` override is allowed only because all published ports bind to loopback; never copy it to a hosted environment.
+- Keep hosted public deployment blocked until control endpoints are protected and learner state is isolated.
 - Bound generated workload, runtime, and resource consumption; provide stop/reset behavior.
 - Do not include credentials in source, logs, traces, screenshots, or examples.
 - Treat logs and telemetry as potentially sensitive; use synthetic payloads and document retention/reset behavior.

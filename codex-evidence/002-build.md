@@ -28,15 +28,15 @@
 - `dotnet list ... package --vulnerable --include-transitive` — no vulnerable packages reported for current NuGet sources after dependency updates.
 - Ruby YAML parser accepted `docker-compose.yml` syntax.
 
-## Limitations
-- Docker Engine is not installed in this environment, so images/services were not built or run together. API-to-PostgreSQL/RabbitMQ integration and end-to-end UI flow remain unverified.
-- No automated scenario tests or browser walkthrough were run.
+## Limitations at initial build
+- Docker Engine was not installed in the initial build environment, so API-to-PostgreSQL/RabbitMQ integration and the end-to-end UI flow were not verified at that point. Follow-up automation and current verification status are recorded in `codex-evidence/lifecycle/05-verify.md` and `docs/02-verify/RuntimeVerification.md`.
+- No automated scenario tests or browser walkthrough were run at that point. Follow-up black-box integration tests were added later; browser walkthrough remains open.
 - The DB timing result depends on local database size, planner choices, and cache state; it is not a benchmark claim.
 - This MVP has no authentication, hosted mode, payment processing, multi-user isolation, or production safety controls.
-- Local GitHub CLI credentials were invalid. A GitHub connection was suggested, but a connected account was not confirmed during this work; the public repository has not been created or pushed yet.
+- At the time of this initial build record, GitHub authentication was not available. The user subsequently created/published the public repository; current authentication and update status are recorded in the release evidence.
 
 ## Human review required
 - Confirm the scenario wording and that RabbitMQ requeue/dead-letter behavior teaches the desired recovery lesson.
 - Review the local security defaults and Compose resource limits on a Docker-equipped machine.
 - Walk through each scenario and validate outcomes before presenting this as ready for learners.
-- Complete GitHub account connection before creating and pushing `replay`.
+- Review the current source and CI changes before accepting a release update.

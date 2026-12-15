@@ -40,7 +40,17 @@ export default function App() {
     else if (active === 'rabbit') { await call('/api/rabbit/mode', { enabled: !fixed }); data = fixed ? await call('/api/rabbit/replay', {}) : await call('/api/rabbit/publish', { count: 1 }); push(fixed ? `Replayed ${data.replayed} dead-lettered messages.` : `Published ${data.published} synthetic message. Consumer failure injected.`); }
     else if (active === 'database') { await call('/api/database/mode', { enabled: fixed }); data = await call('/api/database/run', { search: 'order-019' }); push(`Query completed in ${Number(data.elapsedMs).toFixed(1)} ms.`); }
     else { await call('/api/backpressure/mode', { enabled: fixed }); data = await call('/api/backpressure/run', { requests: requestCount, concurrency: 4 }); push(`Load run: ${data.accepted} accepted, ${data.rejected} rejected.`); }
-    if (active === 'rabbit') call('/api/rabbit/status').then((status: RabbitStatus) => setRabbitStatus(status)).catch(() => setRabbitStatus(null));
+    if (active === 'rabbit') {
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        let status: RabbitStatus;
+        try { status = await call('/api/rabbit/status'); }
+        catch { setRabbitStatus(null); break; }
+        setRabbitStatus(status);
+        if (!status.connected || (!fixed && status.deadLettersReady > 0) || (fixed && status.eventsReady === 0 && status.deadLettersReady === 0)) break;
+        await new Promise(resolve => window.setTimeout(resolve, 250));
+      }
+    }
     setResult(data); const sample: Sample = { scenario: active, improved: fixed, recordedAt: new Date().toISOString(), result: data }; setSamples(previous => { const next = [...previous, sample].slice(-80); sessionStorage.setItem('replay-samples', JSON.stringify(next)); return next; });
   } catch (e) { push(`Request failed: ${e instanceof Error ? e.message : String(e)}`); } finally { setBusy(false); } }
   async function reset() { try { const d = await call('/api/reset', {}); setFixed(false); setResult(d); setSamples([]); sessionStorage.removeItem('replay-samples'); push('Lab state reset.'); } catch (e) { push(`Reset failed: ${e instanceof Error ? e.message : String(e)}`); } }
